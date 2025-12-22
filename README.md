@@ -75,6 +75,13 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
    - Important caveats to consider
    - Source references
 
+## 📚 Additional Documentation
+
+- **[DEPLOYMENT.md](DEPLOYMENT.md)** - Detailed deployment instructions for various platforms
+- **[EXAMPLES.md](EXAMPLES.md)** - Sample outputs and example stock analyses
+- **[HACKATHON.md](HACKATHON.md)** - Tips for presenting at hackathons and quick enhancements
+- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Solutions to common issues
+
 ## 🏗️ Project Structure
 
 ```
