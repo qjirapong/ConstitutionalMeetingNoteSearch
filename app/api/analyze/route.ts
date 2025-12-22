@@ -1,6 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
+// OpenAI Configuration Constants
+const OPENAI_MODEL = 'gpt-4o-mini'
+const OPENAI_TEMPERATURE = 0.7
+const OPENAI_MAX_TOKENS = 2000
+
+// Type Definitions
+interface AnalysisData {
+  overview?: string
+  investmentThesis?: string
+  risks?: string
+  caveats?: string[]
+  sources?: string[]
+}
+
+interface AnalysisResult {
+  symbol: string
+  analysis: string
+  caveats: string[]
+  sources: string[]
+}
+
 // Initialize OpenAI client
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || '',
@@ -84,18 +105,18 @@ Respond ONLY with valid JSON matching the required structure.`
 
     // Call OpenAI API with JSON mode
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model: OPENAI_MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-      temperature: 0.7,
-      max_tokens: 2000,
+      temperature: OPENAI_TEMPERATURE,
+      max_tokens: OPENAI_MAX_TOKENS,
       response_format: { type: 'json_object' },
     })
 
     const responseText = completion.choices[0].message.content || '{}'
-    let analysisData
+    let analysisData: AnalysisData
     
     try {
       analysisData = JSON.parse(responseText)
@@ -130,7 +151,7 @@ Respond ONLY with valid JSON matching the required structure.`
 }
 
 // Helper function to format analysis from structured data
-function formatAnalysis(data: any): string {
+function formatAnalysis(data: AnalysisData): string {
   const sections = []
   
   if (data.overview) {
