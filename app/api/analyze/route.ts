@@ -48,6 +48,7 @@ async function analyzeStock(symbol: string) {
   try {
     // Get search context
     const searchContext = await searchStockInfo(symbol)
+    const isThai = symbol.endsWith('.BK')
     
     // Create the AI agent prompt
     const systemPrompt = `You are a professional stock market analyst and financial advisor. Your role is to provide comprehensive, balanced analysis of stocks including both opportunities and risks.
@@ -59,31 +60,29 @@ When analyzing a stock, you should:
 4. Reference relevant sources like SEC filings, financial news, and market data
 5. Maintain objectivity and provide balanced perspective
 
-Format your response as follows:
-- Start with a brief company overview
-- Discuss investment thesis and reasons to consider investing
-- Mention key financial metrics if relevant
-- List potential risks and concerns
-- Provide 3-5 specific caveats as bullet points
-- Cite your sources
+IMPORTANT: Format your response as valid JSON with this structure:
+{
+  "overview": "Brief company description and business model",
+  "investmentThesis": "Why someone might invest - discuss growth potential, fundamentals, market position",
+  "risks": "Key risks and concerns",
+  "caveats": ["Specific caveat 1", "Specific caveat 2", "Specific caveat 3", "Specific caveat 4", "Specific caveat 5"],
+  "sources": ["Source 1", "Source 2", "Source 3"]
+}
 
-Remember to be honest about limitations - if you don't have recent data, say so.`
+Be honest about data limitations. If you lack recent data, mention it in the overview.`
 
     const userPrompt = `${searchContext}
 
-Please provide a comprehensive analysis of ${symbol}. Include:
+Analyze ${symbol} and provide a comprehensive JSON response covering:
+1. Company overview and business model
+2. Investment thesis with specific reasons to invest
+3. Key risks and concerns
+4. 5 specific caveats or warnings investors should know
+5. Sources referenced (SEC filings, market data, financial news, etc.)
 
-1. Company Overview & Business Model
-2. Investment Thesis - Why might someone invest in this stock?
-3. Key Financial Highlights (if available)
-4. Risks & Concerns
-5. Important Caveats (list 3-5 specific concerns)
-6. Recent News or Developments
-7. Sources used for this analysis
+Respond ONLY with valid JSON matching the required structure.`
 
-Be thorough but concise. Aim for a balanced, objective analysis.`
-
-    // Call OpenAI API
+    // Call OpenAI API with JSON mode
     const completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
@@ -92,13 +91,31 @@ Be thorough but concise. Aim for a balanced, objective analysis.`
       ],
       temperature: 0.7,
       max_tokens: 2000,
+      response_format: { type: 'json_object' },
     })
 
-    const analysisText = completion.choices[0].message.content || 'No analysis generated'
+    const responseText = completion.choices[0].message.content || '{}'
+    let analysisData
     
-    // Parse the response to extract caveats
-    const caveats = extractCaveats(analysisText)
-    const sources = extractSources(analysisText)
+    try {
+      analysisData = JSON.parse(responseText)
+    } catch (parseError) {
+      console.error('Failed to parse JSON response:', parseError)
+      throw new Error('Failed to parse analysis response')
+    }
+    
+    // Format the analysis text
+    const analysisText = formatAnalysis(analysisData)
+    
+    // Get caveats with fallbacks based on stock type
+    const caveats = analysisData.caveats && analysisData.caveats.length > 0
+      ? analysisData.caveats
+      : getDefaultCaveats(isThai)
+    
+    // Get sources
+    const sources = analysisData.sources && analysisData.sources.length > 0
+      ? analysisData.sources
+      : getDefaultSources(isThai)
     
     return {
       symbol,
@@ -112,59 +129,57 @@ Be thorough but concise. Aim for a balanced, objective analysis.`
   }
 }
 
-// Helper function to extract caveats from the analysis
-function extractCaveats(text: string): string[] {
-  const caveats: string[] = []
+// Helper function to format analysis from structured data
+function formatAnalysis(data: any): string {
+  const sections = []
   
-  // Look for common caveat patterns
-  const patterns = [
-    /(?:caveat|risk|concern|warning)[s]?:?\s*\n?[-•*]?\s*([^\n]+)/gi,
-    /(?:important|note|beware)[s]?:?\s*\n?[-•*]?\s*([^\n]+)/gi,
-  ]
-  
-  patterns.forEach(pattern => {
-    const matches = text.matchAll(pattern)
-    for (const match of matches) {
-      if (match[1] && match[1].trim()) {
-        caveats.push(match[1].trim())
-      }
-    }
-  })
-  
-  // If no specific caveats found, add general ones
-  if (caveats.length === 0) {
-    caveats.push(
-      'Past performance does not guarantee future results',
-      'Market conditions can change rapidly',
-      'Always conduct your own due diligence',
-      'Consider consulting with a financial advisor',
-      'Investment involves risk of loss'
-    )
+  if (data.overview) {
+    sections.push(`📊 Company Overview\n${data.overview}`)
   }
   
-  return caveats.slice(0, 5) // Return max 5 caveats
+  if (data.investmentThesis) {
+    sections.push(`💡 Investment Thesis\n${data.investmentThesis}`)
+  }
+  
+  if (data.risks) {
+    sections.push(`⚠️ Risks & Concerns\n${data.risks}`)
+  }
+  
+  return sections.join('\n\n')
 }
 
-// Helper function to extract sources from the analysis
-function extractSources(text: string): string[] {
-  const sources: string[] = []
+// Helper function to get default caveats based on stock type
+function getDefaultCaveats(isThai: boolean): string[] {
+  if (isThai) {
+    return [
+      'Past performance does not guarantee future results',
+      'Thai market volatility and currency risk (THB) should be considered',
+      'Limited English-language information may be available',
+      'Always conduct your own due diligence and check SET filings',
+      'Consider consulting with a financial advisor familiar with Thai markets'
+    ]
+  }
   
-  // Add standard sources
-  sources.push('OpenAI GPT-4 Analysis')
+  return [
+    'Past performance does not guarantee future results',
+    'Market conditions and company fundamentals can change rapidly',
+    'Review SEC filings and recent quarterly reports before investing',
+    'Consider your risk tolerance and investment timeline',
+    'Always consult with a qualified financial advisor before making investment decisions'
+  ]
+}
+
+// Helper function to get default sources based on stock type
+function getDefaultSources(isThai: boolean): string[] {
+  const sources = ['OpenAI GPT-4 Analysis']
   
-  // Look for mentioned sources in the text
-  if (text.toLowerCase().includes('sec')) {
-    sources.push('SEC Filings and Reports')
+  if (isThai) {
+    sources.push('Stock Exchange of Thailand (SET)', 'Thai financial market data')
+  } else {
+    sources.push('SEC Filings and Reports', 'US financial market data')
   }
-  if (text.toLowerCase().includes('financial') || text.toLowerCase().includes('news')) {
-    sources.push('Financial News and Market Data')
-  }
-  if (text.toLowerCase().includes('social media') || text.toLowerCase().includes('sentiment')) {
-    sources.push('Market Sentiment Analysis')
-  }
-  if (text.toLowerCase().includes('thai') || text.toLowerCase().includes('set')) {
-    sources.push('Stock Exchange of Thailand (SET)')
-  }
+  
+  sources.push('Public financial news and market sentiment')
   
   return sources
 }
