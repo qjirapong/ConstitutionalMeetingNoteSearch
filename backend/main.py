@@ -12,6 +12,12 @@ load_dotenv()
 app = FastAPI()
 
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+# Mount data directory for file access
+data_dir = os.path.join(os.path.dirname(__file__), "../data")
+if os.path.exists(data_dir):
+    app.mount("/files", StaticFiles(directory=data_dir), name="files")
 
 app.add_middleware(
     CORSMiddleware,

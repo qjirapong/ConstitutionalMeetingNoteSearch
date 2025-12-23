@@ -117,11 +117,23 @@ export default function Home() {
                       <Search className="w-3 h-3" /> Sources:
                     </p>
                     <div className="space-y-1">
-                      {msg.sources.map((src, i) => (
-                        <div key={i} className="bg-slate-50 dark:bg-[#0a0a0a] p-2 rounded border border-slate-100 dark:border-[#333333] text-slate-600 dark:text-[#a3a3a3]">
-                          <span className="font-mono text-indigo-500 dark:text-indigo-400 block truncate">{src.source.split('/').pop()}</span>
-                        </div>
-                      ))}
+                      {msg.sources.map((src, i) => {
+                        const filename = src.source.split('/').pop() || "";
+                        const fileUrl = `http://127.0.0.1:8000/files/${encodeURIComponent(filename)}`;
+                        return (
+                          <a
+                            key={i}
+                            href={fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-slate-50 dark:bg-[#0a0a0a] p-2 rounded border border-slate-100 dark:border-[#333333] text-slate-600 dark:text-[#a3a3a3] block hover:bg-slate-100 dark:hover:bg-[#262626] transition-colors group"
+                          >
+                            <span className="font-mono text-indigo-500 dark:text-indigo-400 truncate flex items-center gap-1">
+                              {filename} <BookOpen className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </span>
+                          </a>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
