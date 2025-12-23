@@ -52,6 +52,14 @@ def chat(request: QueryRequest):
         import glob
         meeting_match = re.search(r"ครั้งที่\s*(\d+)", request.query)
         
+        # 2. Intelligent Query Expansion
+        # If the user asks "Who" (ใคร) or about positions, append keywords to find the attendee list.
+        search_query = request.query
+        if "ใคร" in request.query or "ประธาน" in request.query or "กรรมการ" in request.query:
+             # Append context clues to find the header/roster
+             search_query += " รายชื่อผู้เข้าประชุม ตำแหน่ง ประธานกรรมการ"
+             print(f"Augmented Query: {search_query}")
+
         filter_dict = None
         if meeting_match:
             meeting_num = meeting_match.group(1)
@@ -59,31 +67,20 @@ def chat(request: QueryRequest):
             
             # Find the actual filename
             search_pattern = os.path.join(os.path.dirname(CHROMA_DB_DIR), "../data", f"ครั้งที่ {meeting_num}*.pdf")
-            # Note: DATA_DIR is "../data" relative to this script usually, but verify path.
-            # safe assumption: rely on the glob pattern we used in ingest.py
-            
-            # ingest.py uses "../data". main.py is in "backend/", so "../data" is correct.
             matches = glob.glob(f"../data/ครั้งที่ {meeting_num} *.pdf")
             
             if matches:
-                full_source_path = matches[0] # Use the first match
+                full_source_path = matches[0] 
                 print(f"Resolved to source: {full_source_path}")
-                
-                # Use NATIVE Chroma filter for exact match
-                # Check if we need to adjust path relative to what was stored.
-                # In ingest.py: pdf_files = glob.glob(os.path.join(DATA_DIR, "*.pdf"))
-                # DATA_DIR = "../data"
-                # So stored source is "../data/Filename.pdf"
-                
                 filter_dict = {"source": full_source_path}
-                docs = vector_store.similarity_search(request.query, k=30, filter=filter_dict)
+                docs = vector_store.similarity_search(search_query, k=30, filter=filter_dict)
             else:
                  print(f"Warning: Could not find file for Meeting {meeting_num}")
-                 docs = vector_store.similarity_search(request.query, k=30)
+                 docs = vector_store.similarity_search(search_query, k=30)
                  
         else:
-             # Standard search
-             docs = vector_store.similarity_search(request.query, k=30)
+             # Standard search (augmented)
+             docs = vector_store.similarity_search(search_query, k=30)
 
         print(f"Query: {request.query}")
         print(f"Retrieved {len(docs)} docs:")
@@ -94,26 +91,31 @@ def chat(request: QueryRequest):
                 print(f"  {log_entry}")
                 print(f"     Preview: {d.page_content[:200]}...") 
                 f.write(f"{log_entry}\nPreview: {d.page_content[:200]}...\n\n")
-        
-        # 2. Build Context
+
+        # 3. Construct Context for LLM
         context_parts = []
-        for d in docs:
-            source_path = d.metadata.get('source', 'Unknown')
-            filename = os.path.basename(source_path) # Clean up path to just filename
-            context_parts.append(f"--- Document: {filename} ---\n{d.page_content}")
+        for doc in docs:
+            valid_source = doc.metadata.get("source", "Unknown").split("/")[-1]
+            content = doc.page_content
+            context_parts.append(f"--- Document: {valid_source} ---\n{content}")
         
-        context = "\n\n".join(context_parts)
+        full_context = "\n\n".join(context_parts)
+
+        # 4. Generate Answer
+        system_instruction = """You are an AI assistant helping a user search through Thai Constitutional Drafting Committee Meeting Notes (บันทึกการประชุมคณะกรรมการร่างรัฐธรรมนูญ).
+The Chairman of this committee is typically 'นายมีชัย ฤชุพันธุ์' (Meechai Ruchuphan).
+Answer the user's question based ONLY on the provided context. 
+If the context contains the answer, be specific.
+If the context mentions 'Chairman' (ประธาน) speaking but does not explicitly name him in that specific text chunk, you may infer it is likely Mr. Meechai Ruchuphan, but state that "Context implies...".
+If the documents list attendees, use that to identify roles.
+Answer in Thai."""
         
-        # 3. Generate Answer
-        prompt = f"""You are an intelligent assistant analyzing Thai Constitutional Meeting Notes.
-Use the following pieces of retrieved context to answer the question. 
-The context includes filenames (e.g., 'ครั้งที่ 171') which indicate the meeting number.
+        prompt = f"""{system_instruction}
 
 Context:
-{context}
+{full_context}
 
 Question: {request.query}
-
 Answer in Thai. If the information is not in the text, say so, but check the filenames carefully."""
         
         response = llm.invoke(prompt)
