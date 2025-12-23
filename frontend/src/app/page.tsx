@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, BookOpen, Search, Sparkles } from "lucide-react";
+import { Send, BookOpen, Search, Sparkles, Moon, Sun } from "lucide-react";
 
 interface Message {
   role: "user" | "ai";
@@ -18,6 +18,17 @@ export default function Home() {
     },
   ]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Dark Mode State
+  const [darkMode, setDarkMode] = useState(false);
+
+  // Initialize from system pref on mount (client-side only to avoid hydration mismatch, ideally)
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setDarkMode(true);
+    }
+  }, []);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -64,80 +75,90 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-slate-50 text-slate-900 font-sans">
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 p-4 shadow-sm flex items-center justify-between sticky top-0 z-10">
-        <div className="flex items-center gap-2">
-          <BookOpen className="text-indigo-600 w-6 h-6" />
-          <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-            Constitutional Notes AI
-          </h1>
-        </div>
-        <div className="text-sm text-slate-500">Hackathon Edition</div>
-      </header>
-
-      {/* Chat Area */}
-      <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-4xl mx-auto w-full">
-        {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-          >
-            <div
-              className={`max-w-[85%] rounded-2xl p-4 shadow-sm ${msg.role === "user"
-                  ? "bg-indigo-600 text-white rounded-br-none"
-                  : "bg-white border border-slate-100 rounded-bl-none text-slate-800"
-                }`}
+    <div className={`${darkMode ? "dark" : ""} flex flex-col h-screen`}>
+      <div className="flex flex-col h-screen bg-slate-50 dark:bg-[#000000] text-slate-900 dark:text-[#ededed] font-sans transition-colors duration-300">
+        {/* Header */}
+        <header className="bg-white dark:bg-[#121212] border-b border-slate-200 dark:border-[#262626] p-4 shadow-sm flex items-center justify-between sticky top-0 z-10 transition-colors duration-300">
+          <div className="flex items-center gap-2">
+            <BookOpen className="text-indigo-600 dark:text-indigo-400 w-6 h-6" />
+            <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
+              Constitutional Notes AI
+            </h1>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-slate-500 dark:text-[#a3a3a3] hidden sm:block">Hackathon Edition</div>
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-[#262626] text-slate-600 dark:text-[#a3a3a3] transition-colors"
             >
-              <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+              {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+          </div>
+        </header>
 
-              {msg.sources && msg.sources.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-slate-100 text-xs">
-                  <p className="font-semibold text-slate-500 mb-1 flex items-center gap-1">
-                    <Search className="w-3 h-3" /> Sources:
-                  </p>
-                  <div className="space-y-1">
-                    {msg.sources.map((src, i) => (
-                      <div key={i} className="bg-slate-50 p-2 rounded border border-slate-100 text-slate-600">
-                        <span className="font-mono text-indigo-500 block truncate">{src.source.split('/').pop()}</span>
-                      </div>
-                    ))}
+        {/* Chat Area */}
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-4xl mx-auto w-full">
+          {messages.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[85%] rounded-2xl p-4 shadow-sm transition-colors duration-300 ${msg.role === "user"
+                  ? "bg-indigo-600 text-white rounded-br-none"
+                  : "bg-white dark:bg-[#171717] border border-slate-100 dark:border-[#262626] rounded-bl-none text-slate-800 dark:text-[#ededed]"
+                  }`}
+              >
+                <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+
+                {msg.sources && msg.sources.length > 0 && (
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#333333] text-xs">
+                    <p className="font-semibold text-slate-500 dark:text-[#a3a3a3] mb-1 flex items-center gap-1">
+                      <Search className="w-3 h-3" /> Sources:
+                    </p>
+                    <div className="space-y-1">
+                      {msg.sources.map((src, i) => (
+                        <div key={i} className="bg-slate-50 dark:bg-[#0a0a0a] p-2 rounded border border-slate-100 dark:border-[#333333] text-slate-600 dark:text-[#a3a3a3]">
+                          <span className="font-mono text-indigo-500 dark:text-indigo-400 block truncate">{src.source.split('/').pop()}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="bg-white border border-slate-100 rounded-2xl rounded-bl-none p-4 shadow-sm flex items-center gap-2 text-slate-500">
-              <Sparkles className="w-4 h-4 animate-spin text-indigo-500" />
-              Thinking...
+          ))}
+          {isLoading && (
+            <div className="flex justify-start">
+              <div className="bg-white dark:bg-[#171717] border border-slate-100 dark:border-[#262626] rounded-2xl rounded-bl-none p-4 shadow-sm flex items-center gap-2 text-slate-500 dark:text-[#a3a3a3]">
+                <Sparkles className="w-4 h-4 animate-spin text-indigo-500 dark:text-indigo-400" />
+                Thinking...
+              </div>
             </div>
-          </div>
-        )}
-        <div ref={messagesEndRef} />
-      </main>
+          )}
+          <div ref={messagesEndRef} />
+        </main>
 
-      {/* Input Area */}
-      <div className="bg-white border-t border-slate-200 p-4 sticky bottom-0">
-        <div className="max-w-4xl mx-auto flex gap-2">
-          <input
-            type="text"
-            className="flex-1 bg-slate-100 border-transparent focus:border-indigo-500 focus:bg-white focus:ring-0 rounded-xl px-4 py-3 outline-none transition-all placeholder:text-slate-400"
-            placeholder="Ask a question about the meeting notes..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            disabled={isLoading}
-          />
-          <button
-            onClick={handleSearch}
-            disabled={isLoading || !query.trim()}
-            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl px-6 py-3 transition-colors flex items-center justify-center"
-          >
-            <Send className="w-5 h-5" />
-          </button>
+        {/* Input Area */}
+        <div className="bg-white dark:bg-[#121212] border-t border-slate-200 dark:border-[#262626] p-4 sticky bottom-0 transition-colors duration-300">
+          <div className="max-w-4xl mx-auto flex gap-2">
+            <input
+              type="text"
+              className="flex-1 bg-slate-100 dark:bg-[#262626] border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-[#171717] focus:ring-0 rounded-xl px-4 py-3 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-[#737373] text-slate-900 dark:text-white"
+              placeholder="Ask a question about the meeting notes..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              disabled={isLoading}
+            />
+            <button
+              onClick={handleSearch}
+              disabled={isLoading || !query.trim()}
+              className="bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl px-6 py-3 transition-colors flex items-center justify-center"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
