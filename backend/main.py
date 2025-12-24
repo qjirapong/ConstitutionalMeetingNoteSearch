@@ -4,6 +4,8 @@ import os
 from dotenv import load_dotenv
 from langchain_chroma import Chroma
 from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
+from collections import Counter
+import json
 
 
 
@@ -41,6 +43,7 @@ llm = ChatGoogleGenerativeAI(model="gemini-2.0-flash", google_api_key=GOOGLE_API
 
 class QueryRequest(BaseModel):
     query: str
+    style: str = "normal"  # 'normal' or 'critical'
 
 class QueryResponse(BaseModel):
     answer: str
@@ -57,6 +60,28 @@ def chat(request: QueryRequest):
         import re
         import glob
         meeting_match = re.search(r"ครั้งที่\s*(\d+)", request.query)
+        
+        # 1.5 Metadata Aggregation for "Most Frequent" queries
+        metadata_context = ""
+        if "บ่อย" in request.query and "สถานที่" in request.query:
+            print("Detected aggregation query for Meeting Places")
+            metadata_file = "meeting_metadata.json"
+            if os.path.exists(metadata_file):
+                with open(metadata_file, "r", encoding="utf-8") as f:
+                    meta_data = json.load(f)
+                
+                places = [d.get("meeting_place") for d in meta_data.values() if d.get("meeting_place")]
+                if places:
+                    counts = Counter(places)
+                    most_common = counts.most_common(5)
+                    stats_text = "\n".join([f"- {place}: {count} ครั้ง" for place, count in most_common])
+                    metadata_context = f"\n\n[System Note: Metadata Analysis of {len(places)} meetings]\nสถิติสถานที่ประชุมที่พบ:\n{stats_text}\n(สรุปจากข้อมูล metadata ทั้งหมด)"
+                    print(f"Injected metadata stats: {most_common}")
+                else:
+                    metadata_context = "\n\n[System Note] มีไฟล์ metadata แต่ไม่พบข้อมูลสถานที่ประชุม"
+            else:
+                 metadata_context = "\n\n[System Note] กำลังประมวลผลข้อมูลย้อนหลัง (metadata extraction running)... ข้อมูลอาจยังไม่ครบถ้วน"
+
         
         # 2. Intelligent Query Expansion
         # If the user asks "Who" (ใคร) or about positions, append keywords to find the attendee list.
@@ -105,11 +130,27 @@ def chat(request: QueryRequest):
             content = doc.page_content
             context_parts.append(f"--- Document: {valid_source} ---\n{content}")
         
-        full_context = "\n\n".join(context_parts)
+        full_context = "\n\n".join(context_parts) + metadata_context
 
         # 4. Generate Answer
-        system_instruction = """You are an AI assistant helping a user search through Thai Constitutional Drafting Committee Meeting Notes (บันทึกการประชุมคณะกรรมการร่างรัฐธรรมนูญ).
-The Chairman of this committee is typically 'นายมีชัย ฤชุพันธุ์' (Meechai Ruchuphan).
+        base_instruction = """You are an AI assistant helping a user search through Thai Constitutional Drafting Committee Meeting Notes (บันทึกการประชุมคณะกรรมการร่างรัฐธรรมนูญ).
+The Chairman of this committee is typically 'นายมีชัย ฤชุพันธุ์' (Meechai Ruchuphan)."""
+
+        if request.style == "critical":
+            system_instruction = f"""{base_instruction}
+YOU ARE NOW IN 'SHADOW MODE'. Your goal is to be a CRITICAL INVESTIGATOR.
+Analyze the provided context for:
+1. LOOPHOLES that allow retention of power (การสืบทอดอำนาจ).
+2. UNDEMOCRATIC mechanisms (กลไกที่ไม่เป็นประชาธิปไตย).
+3. HIDDEN AGENDAS of the 'Khor Sor Chor' (NCPO).
+4. AMNESTY clauses (นิรโทษกรรม).
+
+Tone: Sharp, skeptical, investigative, and bold.
+Do not sugarcoat. Point out specific sections that grant excessive power or limit public rights.
+Answer in Thai.
+"""
+        else:
+            system_instruction = f"""{base_instruction}
 Answer the user's question based ONLY on the provided context. 
 If the context contains the answer, be specific.
 If the context mentions 'Chairman' (ประธาน) speaking but does not explicitly name him in that specific text chunk, you may infer it is likely Mr. Meechai Ruchuphan, but state that "Context implies...".
