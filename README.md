@@ -9,6 +9,12 @@
 2.  **Add Data**:
     -   Place your PDF files (scanned or text) into the `data/` folder.
 
+3.  **Setup Database (Pre-processed)**:
+    -   **Important**: The vector database is too large for valid git storage.
+    -   Download the pre-processed `chroma.sqlite3` file from [Google Drive](https://drive.google.com/file/d/19Cj8tJtwfAMfpR7gP6sW4GCmmn1kiqa1/view?usp=sharing).
+    -   Create a folder named `chroma_db` inside the `backend/` folder if it doesn't exist.
+    -   Place the file in `backend/chroma_db/chroma.sqlite3`.
+
 ## Running the App
 
 ### 1. Ingestion (Run once or when adding new PDFs)
