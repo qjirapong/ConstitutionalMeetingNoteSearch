@@ -11,7 +11,7 @@
 
 3.  **Setup Database (Pre-processed)**:
     -   **Important**: The vector database is too large for valid git storage.
-    -   Download the pre-processed `chroma.sqlite3` file from [Google Drive](https://drive.google.com/file/d/19Cj8tJtwfAMfpR7gP6sW4GCmmn1kiqa1/view?usp=sharing).
+    -   Download the pre-processed `chroma.sqlite3` file from [Google Drive](https://drive.google.com/drive/folders/1ER08_s7mIFEZPXxV2kpsaz3X4HV-MJB_?usp=sharing).
     -   Create a folder named `chroma_db` inside the `backend/` folder if it doesn't exist.
     -   Place the file in `backend/chroma_db/chroma.sqlite3`.
 
